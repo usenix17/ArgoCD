@@ -180,6 +180,11 @@ spec:
 
         kubeStateMetrics:
           enabled: true
+        # Replaced by nfs-aware copies in pvc-inode-alerts.yaml: ZFS NFS
+        # exports report 32-bit-wrapped inode counts that flap the alert.
+        defaultRules:
+          disabled:
+            KubePersistentVolumeInodesFillingUp: true
 
   destination:
     server: https://kubernetes.default.svc

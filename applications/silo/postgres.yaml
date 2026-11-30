@@ -9,6 +9,8 @@ kind: Cluster
 metadata:
   name: silo-pg
   namespace: silo
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
   instances: 3
   # 18.7-standard-trixie; Silo's pre-migration backup uses pg_dump 18.

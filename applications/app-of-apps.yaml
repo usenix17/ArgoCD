@@ -509,6 +509,14 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+    # The CNPG CRDs arrive with the operator (infrastructure-apps), which
+    # may sync after this app on first install.
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
   ignoreDifferences:
     - group: ""
       kind: PersistentVolumeClaim

@@ -170,7 +170,7 @@ spec:
       volumes:
         - name: artwork
           persistentVolumeClaim:
-            claimName: silo-artwork
+            claimName: silo-shared
         # Plugin and jellyfin-web caches are rebuilt per pod from Postgres.
         - name: plugins
           emptyDir: {}

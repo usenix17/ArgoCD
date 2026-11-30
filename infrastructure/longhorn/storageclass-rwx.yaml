@@ -1,0 +1,21 @@
+# Shared-filesystem RWX volumes, served over NFS by a Longhorn share-manager.
+# The default "longhorn" class sets migratable: true, which turns RWX into a
+# block device for VM live migration: no share-manager, and a second mount
+# fails with "invalid controller count 2". Use this class for any RWX volume
+# that several pods mount at once.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-rwx
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "3"
+  staleReplicaTimeout: "30"
+  fsType: ext4
+  dataEngine: v1
+  dataLocality: disabled
+  fromBackup: ""
+  recurringJobSelector: '[{"name":"daily-backup","isGroup":false},{"name":"hourly-snapshot","isGroup":false}]'

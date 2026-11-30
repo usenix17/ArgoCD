@@ -1,15 +1,16 @@
 ---
 # Shared artwork + operational store (backups, avatars, kept subtitles).
-# Every Silo replica must see the same files, hence Longhorn RWX.
+# Every Silo replica must see the same files, hence Longhorn RWX via the
+# share-manager class (the default class is migratable block, single mount).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: silo-artwork
+  name: silo-shared
   namespace: silo
 spec:
   accessModes:
     - ReadWriteMany
-  storageClassName: longhorn
+  storageClassName: longhorn-rwx
   resources:
     requests:
       storage: 50Gi

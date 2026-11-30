@@ -39,6 +39,12 @@ spec:
           # 34 volumes on the 2-minors-old v1.10.1 engine (found 2026-07-16). Keep
           # on so engines track the manager and never drift behind again.
           concurrentAutomaticEngineUpgradePerNodeLimit: 1
+          # Schedule up to 150% of (disk - reserved) by volume size. Volumes are
+          # thin, so real use sits far below their sizes: on 2026-11-30 nodes had
+          # 177-424G free while scheduling was at the 100% cap, leaving new
+          # replicas unplaceable. storageMinimalAvailablePercentage (25%) still
+          # blocks scheduling onto a disk that is actually filling up.
+          storageOverProvisioningPercentage: 150
           # Match storage class replica count so UI-created volumes also get 3 replicas
           defaultReplicaCount: 3
           # Rebalance replicas gradually when nodes recover (was disabled)

@@ -485,6 +485,109 @@ spec:
         - /spec/claimRef/resourceVersion
 
 ---
+# Silo media server (silo.starnix.net), alongside Jellyfin on the same NFS
+# media. Postgres is a CNPG Cluster in applications/silo; Redis is the
+# silo-redis Helm app below. Both live in the silo namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: silo
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/usenix17/ArgoCD.git
+    targetRevision: HEAD
+    path: applications/silo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: silo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    # The CNPG CRDs arrive with the operator (infrastructure-apps), which
+    # may sync after this app on first install.
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
+  ignoreDifferences:
+    - group: ""
+      kind: PersistentVolumeClaim
+      jsonPointers:
+        - /spec/volumeName
+
+---
+# HA Redis for Silo: 3 Redis + Sentinel pods behind HAProxy, so Silo uses a
+# plain redis:// URL to whichever node is master. The password comes from
+# silo-secrets (ESO, created by the silo app).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: silo-redis
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://dandydeveloper.github.io/charts
+    chart: redis-ha
+    targetRevision: 4.39.0
+    helm:
+      releaseName: silo-redis
+      values: |
+        fullnameOverride: silo-redis
+        replicas: 3
+        hardAntiAffinity: false
+        auth: true
+        existingSecret: silo-secrets
+        authKey: REDIS_PASSWORD
+        redis:
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+        sentinel:
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+        haproxy:
+          enabled: true
+          replicas: 2
+          hardAntiAffinity: false
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+        persistentVolume:
+          enabled: true
+          storageClass: longhorn
+          size: 2Gi
+        podDisruptionBudget:
+          maxUnavailable: 1
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: silo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+
+---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

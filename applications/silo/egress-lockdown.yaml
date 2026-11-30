@@ -1,0 +1,52 @@
+# Egress policy for the Silo pods only (CNPG and Redis pods need the k8s API
+# and are left alone). Silo reaches its own namespace (Postgres, Redis),
+# authentik for OIDC via Traefik, and the internet for metadata and plugins.
+# The cluster pivot is blocked: no k8s API, other namespaces, cluster nodes,
+# MetalLB, or Tailscale. NFS media mounts are node-side and unaffected.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: silo-egress-lockdown
+  namespace: silo
+spec:
+  podSelector:
+    matchLabels:
+      app: silo
+  policyTypes:
+    - Egress
+  egress:
+    # DNS to CoreDNS
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Postgres + Redis in this namespace
+    - to:
+        - podSelector: {}
+    # OIDC: auth.starnix.net resolves in-cluster to the Traefik ingress, so
+    # allow the traefik namespace on 443 (ipBlock can't match in-cluster IPs).
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - protocol: TCP
+          port: 443
+    # Internet; block the cluster (10/8), node subnet + MetalLB
+    # (192.168.7.0/24), link-local and Tailscale.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 192.168.7.0/24
+              - 169.254.0.0/16
+              - 100.64.0.0/10

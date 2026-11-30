@@ -5,6 +5,7 @@ resources:
   - ingress.yaml
   - recurring-jobs.yaml
   - servicemonitor.yaml
+  - storageclass-rwx.yaml
 
 # Longhorn Grafana dashboard (grafana.com ID 13032) loaded via the
 # kube-prometheus-stack Grafana sidecar (watches ConfigMaps labeled

@@ -606,6 +606,50 @@ spec:
         maxDuration: 3m
 
 ---
+# CloudNativePG operator: runs HA Postgres clusters (streaming replicas plus
+# automatic failover) declared as postgresql.cnpg.io Cluster resources in app
+# namespaces. First consumer: applications/silo. ServerSideApply because the
+# Cluster CRD is too large for client-side apply's last-applied annotation.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudnative-pg
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://cloudnative-pg.github.io/charts
+    chart: cloudnative-pg
+    targetRevision: 0.29.2
+    helm:
+      releaseName: cnpg
+      values: |
+        fullnameOverride: cnpg-controller-manager
+        replicaCount: 1
+        monitoring:
+          podMonitorEnabled: true
+          podMonitorAdditionalLabels:
+            release: monitoring
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cnpg-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
+
+---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

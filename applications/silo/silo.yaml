@@ -1,0 +1,285 @@
+---
+# Silo API servers. Several replicas share Postgres (silo-pg), Redis
+# (silo-redis, pub/sub between replicas) and the RWX artwork volume; Silo
+# serialises migrations and scheduled tasks with Postgres advisory locks.
+# Integrated transcoding keeps each stream on the pod that started it, so the
+# Service below enables Traefik sticky sessions.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: silo
+  namespace: silo
+  labels:
+    app: silo
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: silo
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: silo
+    spec:
+      # SILO_SHUTDOWN_DELAY (5s) + 90s for in-flight requests to drain
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        # Media on bork/mimir is owned by 1000:1000 and world-readable.
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        # video (44) + render (105) for /dev/dri, as in Jellyfin
+        supplementalGroups: [44, 105]
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: silo
+      containers:
+        - name: silo
+          # build-3163 = commit bc17dc0 (2026-11-30). Silo has no semver
+          # releases yet and no compatibility promise between builds, and
+          # downgrades need a database restore. Bump deliberately.
+          image: ghcr.io/silo-server/silo-server:build-3163@sha256:af74bfb12821307e7d09f0bc3c98280b3851a996415a2edf6e487165351b4431
+          # Start the server directly as runAsUser instead of the s6 /init,
+          # which needs root (supported with an external Postgres).
+          command: ["silo"]
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: jellyfin
+              containerPort: 8096
+            - name: metrics
+              containerPort: 9091
+          env:
+            - name: MODE
+              value: integrated
+            - name: PORT
+              value: "8080"
+            - name: JF_PORT
+              value: "8096"
+            - name: SILO_PUBLIC_URL
+              value: https://silo.starnix.net
+            # Pod network: Traefik's X-Forwarded-For is trusted from here.
+            - name: SILO_TRUSTED_PROXIES
+              value: 10.0.0.0/8
+            - name: SILO_SIGNUP_ENABLED
+              value: "false"
+            - name: POSTGRES_TUNE
+              value: "off"
+            - name: SILO_METRICS_LISTEN
+              value: 0.0.0.0:9091
+            - name: SILO_LOG_FORMAT
+              value: json
+            - name: SILO_ARTWORK_STORAGE
+              value: local
+            - name: SILO_ARTWORK_PATH
+              value: /var/lib/silo/artwork
+            - name: SILO_PLUGIN_CACHE_DIR
+              value: /var/lib/silo/plugins
+            - name: LIBVA_DRIVER_NAME
+              value: iHD
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: silo-secrets
+                  key: SECRET_KEY
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: silo-pg-app
+                  key: uri
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: silo-secrets
+                  key: REDIS_PASSWORD
+            # HAProxy always forwards to the current Sentinel-elected master.
+            - name: REDIS_URL
+              value: redis://:$(REDIS_PASSWORD)@silo-redis-haproxy:6379/0
+          securityContext:
+            # Needed for the hostPath /dev/dri devices, as in Jellyfin.
+            privileged: true
+          # Startup covers SILO_MIGRATION_WAIT (60m default) plus the backup
+          # and migrations another replica may be running.
+          startupProbe:
+            httpGet:
+              path: /api/v1/ready
+              port: http
+            periodSeconds: 10
+            failureThreshold: 420
+          readinessProbe:
+            httpGet:
+              path: /api/v1/ready
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              cpu: "8"
+              memory: 8Gi
+          volumeMounts:
+            - name: artwork
+              mountPath: /var/lib/silo/artwork
+            - name: plugins
+              mountPath: /var/lib/silo/plugins
+            - name: compat
+              mountPath: /var/lib/silo/compat
+            - name: transcode
+              mountPath: /tmp/silo-transcode
+            - name: download-artifacts
+              mountPath: /tmp/silo-download-artifacts
+            - name: dev-dri
+              mountPath: /dev/dri
+            - name: series
+              mountPath: /mnt/media/tv
+              readOnly: true
+            - name: movies
+              mountPath: /mnt/media/movies
+              readOnly: true
+            - name: old-tv
+              mountPath: /mnt/media/old/tv
+              readOnly: true
+            - name: old-movies
+              mountPath: /mnt/media/old/movies
+              readOnly: true
+            - name: music
+              mountPath: /mnt/media/music
+              readOnly: true
+            - name: new-music
+              mountPath: /mnt/media/new/music
+              readOnly: true
+      volumes:
+        - name: artwork
+          persistentVolumeClaim:
+            claimName: silo-artwork
+        # Plugin and jellyfin-web caches are rebuilt per pod from Postgres.
+        - name: plugins
+          emptyDir: {}
+        - name: compat
+          emptyDir: {}
+        - name: transcode
+          emptyDir:
+            sizeLimit: 30Gi
+        - name: download-artifacts
+          emptyDir:
+            sizeLimit: 20Gi
+        - name: dev-dri
+          hostPath:
+            path: /dev/dri
+            type: DirectoryOrCreate
+        - name: series
+          persistentVolumeClaim:
+            claimName: silo-series
+            readOnly: true
+        - name: movies
+          persistentVolumeClaim:
+            claimName: silo-movies
+            readOnly: true
+        - name: old-tv
+          persistentVolumeClaim:
+            claimName: silo-old-tv
+            readOnly: true
+        - name: old-movies
+          persistentVolumeClaim:
+            claimName: silo-old-movies
+            readOnly: true
+        - name: music
+          persistentVolumeClaim:
+            claimName: silo-music
+            readOnly: true
+        - name: new-music
+          persistentVolumeClaim:
+            claimName: silo-new-music
+            readOnly: true
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: silo
+  namespace: silo
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: silo
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: silo
+  namespace: silo
+  labels:
+    app: silo
+  annotations:
+    # Pin each browser to one replica so an integrated transcode session
+    # keeps hitting the pod that owns it.
+    traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.name: silo_affinity
+    traefik.ingress.kubernetes.io/service.sticky.cookie.secure: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.httponly: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.samesite: lax
+spec:
+  selector:
+    app: silo
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: jellyfin
+      port: 8096
+      targetPort: jellyfin
+    - name: metrics
+      port: 9091
+      targetPort: metrics
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: silo
+  namespace: silo
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-production"
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Silo"
+    gethomepage.dev/description: "Media server"
+    gethomepage.dev/group: "Media"
+    gethomepage.dev/icon: "mdi-play-box-multiple"
+    gethomepage.dev/href: "https://silo.starnix.net"
+    gethomepage.dev/pod-selector: "app=silo"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - silo.starnix.net
+      secretName: silo-tls
+  rules:
+    - host: silo.starnix.net
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: silo
+                port:
+                  number: 8080

@@ -1,0 +1,30 @@
+---
+# Privileged PSA: the silo pods mount the host's /dev/dri for VA-API/QSV
+# transcoding, same as Jellyfin.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: silo
+  labels:
+    name: silo
+    pod-security.kubernetes.io/enforce: privileged
+---
+# SECRET_KEY + REDIS_PASSWORD from OpenBao secret/cluster/silo-secrets.
+# SECRET_KEY must never change once Silo has started (it encrypts stored
+# provider credentials and signs sessions).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: silo-secrets
+  namespace: silo
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: silo-secrets
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: cluster/silo-secrets

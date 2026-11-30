@@ -1,0 +1,203 @@
+---
+# Shared artwork + operational store (backups, avatars, kept subtitles).
+# Every Silo replica must see the same files, hence Longhorn RWX.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: silo-artwork
+  namespace: silo
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 50Gi
+---
+# Media: the same NFS shares Jellyfin reads, mounted read-only. Library paths
+# are stored in Postgres, so the in-container paths below must never change.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: silo-series-pv
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: silo
+    name: silo-series
+  mountOptions:
+    - ro
+  nfs:
+    server: "192.168.1.86"
+    path: "/media/completed/Series"
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: silo-movies-pv
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: silo
+    name: silo-movies
+  mountOptions:
+    - ro
+  nfs:
+    server: "192.168.1.86"
+    path: "/media/completed/Movies"
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: silo-old-tv-pv
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: silo
+    name: silo-old-tv
+  mountOptions:
+    - ro
+  nfs:
+    server: "192.168.1.75"
+    path: "/mnt/Store/Videos/torrents/TV"
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: silo-old-movies-pv
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: silo
+    name: silo-old-movies
+  mountOptions:
+    - ro
+  nfs:
+    server: "192.168.1.75"
+    path: "/mnt/Store/Videos/torrents/Movies"
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: silo-music-pv
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: silo
+    name: silo-music
+  mountOptions:
+    - ro
+  nfs:
+    server: "192.168.1.75"
+    path: "/mnt/Store/Music"
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: silo-new-music-pv
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: silo
+    name: silo-new-music
+  mountOptions:
+    - ro
+  nfs:
+    server: "192.168.1.86"
+    path: "/media/completed/Music"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: silo-series
+  namespace: silo
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: silo-movies
+  namespace: silo
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: silo-old-tv
+  namespace: silo
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: silo-old-movies
+  namespace: silo
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: silo-music
+  namespace: silo
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: silo-new-music
+  namespace: silo
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 100Gi

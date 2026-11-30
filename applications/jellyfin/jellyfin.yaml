@@ -326,7 +326,7 @@ spec:
           value: "/transcode"
         - name: LIBVA_DRIVER_NAME
           value: "iHD"
-        # Container-level security context
+        # Privileged for the hostPath /dev/dri iGPU (VAAPI/QSV transcoding)
         securityContext:
           privileged: true
         resources:
@@ -336,10 +336,9 @@ spec:
           requests:
             cpu: 200m
             memory: 4Gi
-          # GPU temporarily disabled - no Intel i915 GPU available on cluster nodes
-          # Uncomment when GPU nodes are available:
-          # limits:
-          #   gpu.intel.com/i915: 1
+          # No GPU resource: every node has an Intel iGPU passed through, and
+          # Jellyfin reaches it via the privileged /dev/dri hostPath below
+          # (no device plugin installed).
         volumeMounts:
         - name: scratch-volume
           mountPath: "/transcode"

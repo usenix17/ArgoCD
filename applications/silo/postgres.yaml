@@ -38,12 +38,14 @@ spec:
   affinity:
     enablePodAntiAffinity: true
     podAntiAffinityType: preferred
+  # The 2Gi limit was hit during Silo's first library scan and the primary
+  # crashed (failover + a stalled UI); shared_buffers plus ~40 busy backends.
   resources:
     requests:
       cpu: 100m
-      memory: 1Gi
-    limits:
       memory: 2Gi
+    limits:
+      memory: 4Gi
   # CNPG manages its own PodDisruptionBudgets (enablePDB defaults to true).
   # Metrics are scraped by the PodMonitor in monitoring.yaml, which carries
   # the release: monitoring label Prometheus selects on.

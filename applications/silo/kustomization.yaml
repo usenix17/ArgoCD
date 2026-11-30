@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - base.yaml
+  - storage.yaml
+  - postgres.yaml
+  - silo.yaml
+  - monitoring.yaml
+  - egress-lockdown.yaml
+
+# Upstream Silo dashboard (deploy/observability/grafana-dashboard.json at
+# bc17dc0, the deployed build), loaded by the kube-prometheus-stack Grafana
+# sidecar. ${DS_PROMETHEUS} import input replaced with a datasource variable.
+configMapGenerator:
+  - name: silo-grafana-dashboard
+    namespace: silo
+    files:
+      - silo.json=dashboards/silo.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      disableNameSuffixHash: true

@@ -1,7 +1,9 @@
 ---
-# Note: nsscache-secrets must be created manually in the cluster:
-# kubectl create secret generic nsscache-secrets -n nsscache \
-#   --from-literal=ldap-bind-password='YOUR_LDAP_PASSWORD'
+# nsscache-http: serves FreeIPA passwd/group maps over HTTPS for Debian
+# clients (configured by /kronos/IaC roles/nsscache).
+# Docs: https://github.com/usenix17/nsscache (README.md, CLIENT_SETUP.md,
+# OIDC.md). Local checkout: ~/nsscache.
+# nsscache-secrets comes from OpenBao via ESO (see the ExternalSecret below).
 ---
 apiVersion: v1
 kind: Namespace

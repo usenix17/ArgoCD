@@ -32,8 +32,8 @@ spec:
         effect: "NoSchedule"
       containers:
       - name: gtarot-web
-        image: astrognome/gtarot-web:latest
-        imagePullPolicy: Always
+        image: registry.starnix.net/library/gtarot-web:ffe9d63
+        imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8080
           name: http
@@ -48,6 +48,10 @@ spec:
         # gemma-3-4b-it was retired (404); gemini-2.5-flash is current.
         - name: GEMINI_MODEL
           value: "gemini-2.5-flash"
+        # Traefik (externalTrafficPolicy: Local) appends the real client IP to
+        # X-Forwarded-For; rate limits key on it instead of Traefik's address.
+        - name: TRUST_PROXY
+          value: "true"
         livenessProbe:
           httpGet:
             path: /

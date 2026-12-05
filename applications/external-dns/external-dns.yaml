@@ -90,6 +90,10 @@ spec:
         # allows transfer). Without it external-dns can't see existing
         # records, re-adds everything each cycle and never deletes orphans.
         - --rfc2136-tsig-axfr
+        # Match the zone file's $TTL. knot's reverse-generate fails the WHOLE
+        # 168.192.in-addr.arpa zone if one IP has A records at different
+        # TTLs (ingress.starnix.net @86400 vs these @0 on 192.168.7.207).
+        - --rfc2136-min-ttl=24h
         # TXT records track which records ExternalDNS owns; prefix avoids
         # colliding with application TXT records.
         - --txt-owner-id=external-dns-cluster

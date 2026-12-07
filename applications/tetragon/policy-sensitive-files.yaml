@@ -1,0 +1,37 @@
+# Observe-only: count opens of credential and key material. Hooks
+# security_file_open (once per open) instead of security_file_permission
+# (every read/write) to keep the cost off the I/O hot path. Kubelet and the
+# apiserver read the Talos PKI paths routinely; watch for NEW binaries.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: sensitive-file-access
+spec:
+  kprobes:
+    - call: security_file_open
+      syscall: false
+      message: "Sensitive file opened"
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /etc/shadow
+                - /etc/gshadow
+                - /etc/sudoers
+                - /etc/ssh/ssh_host_
+                - /root/.ssh
+                - /etc/kubernetes/pki
+                - /var/lib/kubelet/pki
+                - /system/secrets
+        - matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /.ssh/authorized_keys
+                - /.ssh/id_rsa
+                - /.ssh/id_ecdsa
+                - /.ssh/id_ed25519

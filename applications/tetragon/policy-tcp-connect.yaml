@@ -1,0 +1,21 @@
+# Observe-only: outbound TCP connects, loopback excluded. Only tcp_connect is
+# hooked (upstream's example also hooks tcp_sendmsg, which fires per write).
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: tcp-connect
+spec:
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      message: "Outbound TCP connect"
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: NotDAddr
+              values:
+                - 127.0.0.0/8
+                - ::1

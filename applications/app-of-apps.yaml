@@ -1338,6 +1338,102 @@ spec:
     syncOptions:
       - ServerSideApply=true
 ---
+# Tetragon: eBPF runtime security observability (Cilium project), next to
+# Falco. Metrics only: the stdout exporter is off so per-event JSON never
+# reaches Fluent Bit/Graylog. Prometheus scrapes the agent and operator;
+# dashboards and observe-only TracingPolicies live in applications/tetragon.
+# Live events: kubectl -n tetragon exec ds/tetragon -c tetragon -- tetra getevents -o compact
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tetragon-helm
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://helm.cilium.io/
+    chart: tetragon
+    targetRevision: 1.8.0
+    helm:
+      releaseName: tetragon
+      values: |
+        tetragon:
+          # Drop the per-pod label: pod churn would mint new series forever.
+          prometheus:
+            metricsLabelFilter: "namespace,workload,binary"
+            serviceMonitor:
+              enabled: true
+              extraLabels:
+                release: monitoring
+          # Keep the on-node JSON file for debugging (tail it in the pod), but
+          # only for policy hits, and small: /var/run is tmpfs on Talos.
+          exportAllowList: |-
+            {"event_set":["PROCESS_KPROBE", "PROCESS_TRACEPOINT", "PROCESS_LSM"]}
+          exportFileMaxSizeMB: 10
+          exportFileMaxBackups: 2
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+        tetragonOperator:
+          prometheus:
+            serviceMonitor:
+              enabled: true
+              extraLabels:
+                release: monitoring
+        # No stdout sidecar: Fluent Bit would ship every event to Graylog.
+        export:
+          mode: ""
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: tetragon
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: privileged
+        pod-security.kubernetes.io/warn: privileged
+        pod-security.kubernetes.io/audit: privileged
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+
+---
+# TracingPolicies (observe-only) and Grafana dashboards for Tetragon. The
+# TracingPolicy CRD is registered by the tetragon operator at runtime, so
+# skip dry-run until it exists and let retry pick it up.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tetragon
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/usenix17/ArgoCD.git
+    targetRevision: HEAD
+    path: applications/tetragon
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: tetragon
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
+
+---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

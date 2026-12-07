@@ -6,3 +6,17 @@ resources:
   - policy-sensitive-files.yaml
   - policy-privileges.yaml
   - policy-tcp-connect.yaml
+
+# Grafana dashboards, loaded by the kube-prometheus-stack sidecar (watches
+# ConfigMaps labeled grafana_dashboard: "1" in all namespaces). Generated
+# from live metric names; edit the JSON in dashboards/.
+configMapGenerator:
+  - name: tetragon-grafana-dashboards
+    namespace: tetragon
+    files:
+      - tetragon-events.json=dashboards/tetragon-events.json
+      - tetragon-health.json=dashboards/tetragon-health.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      disableNameSuffixHash: true

@@ -1386,19 +1386,6 @@ spec:
         # No stdout sidecar: Fluent Bit would ship every event to Graylog.
         export:
           mode: ""
-        # Held off these nodes: Tetragon's BPF trampoline probe there blocks in
-        # synchronize_rcu_tasks (first rcu_tasks GP since boot never ends),
-        # wedging the agent and the Talos API. Remove once root-caused.
-        affinity:
-          nodeAffinity:
-            requiredDuringSchedulingIgnoredDuringExecution:
-              nodeSelectorTerms:
-                - matchExpressions:
-                    - key: kubernetes.io/hostname
-                      operator: NotIn
-                      values:
-                        - talos-hb1-9mk
-                        - talos-zv2-ov6
   destination:
     server: https://kubernetes.default.svc
     namespace: tetragon

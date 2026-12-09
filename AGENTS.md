@@ -116,6 +116,29 @@ Hermes Agent can SSH to `mimir`, `beastyboi` and `bork` as the local user
   through a `Home` PR so they are reviewed and repeatable.
 - Setup and revocation: `Home/roles/hermes_ssh/README.md`.
 
+### Logs and metrics for agents
+
+Hermes Agent can read the lab's logs and metrics. Its egress gate allows
+only these hosts; credentials are already in place, so never ask for them.
+
+- **Graylog** (`log.starnix.net`): prefer the `graylog` MCP tools
+  (`search_messages`, `aggregate_messages`, `list_streams`, `list_fields`,
+  `get_system_status`). For raw API calls use `curl -n` (credentials come
+  from `~/.netrc`); search with `POST /api/search/messages`, and send
+  `X-Requested-By: hermes` on any POST. The credential has **admin**
+  rights: read only. Never change inputs, streams, pipelines, index sets,
+  retention or users.
+- **Grafana** (`grafana.starnix.net`, Viewer service account):
+  `curl -n https://grafana.starnix.net/api/search`,
+  `/api/dashboards/uid/<uid>`, `/api/datasources`.
+- **Prometheus** (`prometheus.starnix.net`, no auth on the LAN):
+  `/api/v1/query?query=...` and `/api/v1/query_range`, or through Grafana
+  at `/api/datasources/proxy/uid/prometheus/api/v1/query`.
+- **Alertmanager is deliberately unreachable.** Do not try to create or
+  expire silences; tell the operator instead.
+- Never print, log or commit the credentials in `~/.netrc` or the
+  environment, and never copy them into another file or tool.
+
 ### Rules for every repo
 
 1. **Never commit secrets.** All three repos are public. Tokens, passwords,

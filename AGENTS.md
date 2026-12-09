@@ -95,6 +95,27 @@ which is managed in Omni.
   Falco and Tetragon. Gatus checks services from inside and outside the
   cluster. Alerts and deploy notices go through Apprise to Discord.
 
+### SSH access for agents
+
+Hermes Agent can SSH to `mimir`, `beastyboi` and `bork` as the local user
+`hermes` (`huginn` too, once its sshd is fixed and the playbook re-run).
+
+- Run `ssh <host> <command>` with the short host name. Hermes' SSH config
+  routes each name through its egress gate and pins the host key; there is
+  no direct route, so never connect by IP.
+- Login is a 1-hour certificate from the OpenBao SSH CA, renewed every 20
+  minutes on bork. If a login fails, stop and report it. Do not retry in a
+  loop: Wazuh bans the source address, which is bork itself.
+- `sudo -n` works only for an exact list of commands; `sudo -n -l` on the
+  host shows it. Anything else asks for a password and fails. To get a
+  command added, open a `Home` PR against
+  `roles/hermes_ssh/defaults/main.yml`, or `hermes_ssh_sudo_commands_extra`
+  in that host's `host_vars`.
+- No root login, no other accounts, no port or agent forwarding.
+- Use SSH to inspect and diagnose. Changes to a host's configuration go
+  through a `Home` PR so they are reviewed and repeatable.
+- Setup and revocation: `Home/roles/hermes_ssh/README.md`.
+
 ### Rules for every repo
 
 1. **Never commit secrets.** All three repos are public. Tokens, passwords,

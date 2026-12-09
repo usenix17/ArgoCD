@@ -36,8 +36,11 @@ data:
     zone:
       - domain: starnix.net
         file: starnix.net.zone
-        # difference: only apply changes from the zone file on reload,
-        # leaving journal entries (ExternalDNS records) untouched.
+        # difference: at knotd START the file is merged without touching
+        # ExternalDNS records. Never `knotc zone-reload` this zone: a
+        # reload diffs file vs LIVE zone and deletes every RFC 2136
+        # record (2026-12-08 outage). The reloader applies git edits as
+        # a record diff instead (knot-zone-apply ConfigMap).
         zonefile-load: difference
         # Keep all records in the journal, not just deltas.
         journal-content: all
@@ -68,6 +71,82 @@ data:
         journal-content: all
         zonefile-sync: -1
         reverse-generate: [starnix.net]
+---
+# Applies dns.git edits as a record-level diff (see the script header).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: knot-zone-apply
+  namespace: knot
+data:
+  zone-apply.sh: |
+    #!/bin/sh
+    # Apply dns.git zone-file edits to the live zone as a record diff, so the
+    # records external-dns adds over RFC 2136 survive. knotc zone-reload under
+    # zonefile-load: difference deletes every record not in the file.
+    # Usage: zone-apply.sh ZONE ZONEFILE STATEFILE SOCKET
+    set -u
+    ZONE=$1 FILE=$2 STATE=$3 SOCK=$4
+    TMP=$(mktemp -d)
+    trap 'rm -rf "$TMP"' EXIT
+
+    # Canonical one-record-per-line form (owner, TTL, type, rdata; tab
+    # separated), minus SOA, whose serial knot manages itself.
+    canon() {
+      kzonecheck -o "$ZONE" -p "$1" >"$TMP/raw" || return 1
+      grep -v '^;' "$TMP/raw" | grep -v '^$' \
+        | awk -F '\t' '$3 != "SOA"' | sed -E 's/^([^ \t]+)[ \t]+([0-9]+)\t/\1\t\2\t/' \
+        | LC_ALL=C sort -u
+    }
+
+    # Run one zone-set/zone-unset line; tolerate the no-op cases so a replay
+    # after a knotd restart (which already applied the file) is harmless.
+    rr() {
+      op=$1 line=$2
+      owner=$(printf '%s\n' "$line" | cut -f1)
+      ttl=$(printf '%s\n' "$line" | cut -f2)
+      type=$(printf '%s\n' "$line" | cut -f3)
+      rdata=$(printf '%s\n' "$line" | cut -f4-)
+      if [ "$op" = zone-set ]; then
+        out=$(knotc -s "$SOCK" zone-set "$ZONE" "$owner" "$ttl" "$type" \
+          "$rdata" 2>&1)
+      else
+        out=$(knotc -s "$SOCK" zone-unset "$ZONE" "$owner" "$type" \
+          "$rdata" 2>&1)
+      fi
+      case $out in
+        OK*|*"such record already exists"*|*"no such record"*|*"no such node"*)
+          return 0 ;;
+      esac
+      echo "$op $owner $type: $out" >&2
+      return 1
+    }
+
+    canon "$FILE" >"$TMP/new" || { echo "kzonecheck rejected $FILE" >&2; exit 2; }
+    if [ ! -f "$STATE" ]; then
+      # First run on this volume: knotd loaded the file at startup.
+      cp "$TMP/new" "$STATE"
+      echo "baseline recorded ($(wc -l <"$STATE") records)"
+      exit 0
+    fi
+    LC_ALL=C comm -23 "$STATE" "$TMP/new" >"$TMP/del"
+    LC_ALL=C comm -13 "$STATE" "$TMP/new" >"$TMP/add"
+    if [ ! -s "$TMP/del" ] && [ ! -s "$TMP/add" ]; then
+      echo "no record changes"
+      exit 0
+    fi
+    knotc -s "$SOCK" zone-begin "$ZONE" >/dev/null || exit 1
+    ok=1
+    while IFS= read -r l; do rr zone-unset "$l" || ok=0; done <"$TMP/del"
+    while IFS= read -r l; do rr zone-set "$l" || ok=0; done <"$TMP/add"
+    if [ $ok = 1 ] && knotc -s "$SOCK" zone-commit "$ZONE" >/dev/null; then
+      cp "$TMP/new" "$STATE"
+      echo "applied: -$(wc -l <"$TMP/del") +$(wc -l <"$TMP/add")"
+      exit 0
+    fi
+    knotc -s "$SOCK" zone-abort "$ZONE" >/dev/null 2>&1
+    echo "transaction aborted; live zone unchanged" >&2
+    exit 1
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -121,6 +200,9 @@ spec:
           secretName: knot-secrets
       - name: rundir
         emptyDir: {}
+      - name: zone-apply
+        configMap:
+          name: knot-zone-apply
       initContainers:
       - name: git-sync-init
         image: registry.k8s.io/git-sync/git-sync:v4.4.0
@@ -207,27 +289,47 @@ spec:
         - name: zone-data
           mountPath: /data
       - name: reloader
-        image: alpine:latest
+        # Pinned: the knot package here must parse zones like knotd 3.4.
+        image: alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
         command:
         - /bin/sh
         - -c
         - |
           export PATH="/usr/sbin:/usr/bin:/sbin:/bin"
-          until apk update && apk add --no-cache curl knot; do
+          until apk add --no-cache curl knot knot-utils >/dev/null; do
             echo "Waiting for package install..."
             sleep 5
           done
-          echo "knotc location: $(which knotc 2>&1 || echo 'not found')"
-          LAST=""
+          notify() {
+            msg=$(printf '%s' "$1" | tr '\n"\\' '  ' | cut -c1-900)
+            curl -s -X POST http://apprise.apprise.svc:8000/notify/argocd \
+              -H "Content-Type: application/json" \
+              -d "{\"title\": \"knot-dns\", \"body\": \"$msg\"}" >/dev/null || true
+          }
+          mkdir -p /storage/applied
+          LAST="" FAILED=""
           while true; do
             CURRENT=$(readlink /storage/git/zones 2>/dev/null)
-            if [ "$CURRENT" != "$LAST" ] && [ -n "$CURRENT" ]; then
-              echo "Zone update detected, reloading..."
-              /usr/sbin/knotc -s /rundir/knot.sock zone-reload starnix.net 2>&1 || true
-              curl -s -X POST http://apprise.apprise.svc:8000/notify/argocd \
-                -H "Content-Type: application/json" \
-                -d '{"title": "knot-dns", "body": "🔄 **starnix.net** zone reloaded from git."}' || true
-              LAST="$CURRENT"
+            if [ -n "$CURRENT" ] && [ "$CURRENT" != "$LAST" ]; then
+              OUT=$(sh /scripts/zone-apply.sh starnix.net \
+                /storage/git/zones/starnix.net.zone \
+                /storage/applied/starnix.net.records /rundir/knot.sock 2>&1)
+              RC=$?
+              echo "$CURRENT: $OUT"
+              if [ $RC = 0 ]; then
+                case $OUT in
+                  applied*) notify "🔄 **starnix.net** git edit $OUT" ;;
+                esac
+                LAST="$CURRENT"
+              elif [ $RC = 2 ]; then
+                notify "❌ **starnix.net** git edit rejected, live zone unchanged: $OUT"
+                LAST="$CURRENT"
+              else
+                # knotd busy or not ready: retry, but notify once.
+                [ "$FAILED" = "$CURRENT" ] || notify "⚠️ **starnix.net** git edit not applied yet, retrying: $OUT"
+                FAILED="$CURRENT"
+                sleep 25
+              fi
             fi
             sleep 5
           done
@@ -243,6 +345,9 @@ spec:
           mountPath: /storage
         - name: rundir
           mountPath: /rundir
+        - name: zone-apply
+          mountPath: /scripts
+          readOnly: true
 ---
 apiVersion: v1
 kind: Service

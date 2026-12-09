@@ -148,6 +148,19 @@ data:
     echo "transaction aborted; live zone unchanged" >&2
     exit 1
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: knot-zone-data
+  namespace: knot
+spec:
+  # Journal (ExternalDNS records), git checkout, reloader state.
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -156,8 +169,13 @@ metadata:
   labels:
     app: knot
 spec:
-  # Single replica required: Longhorn PVC is ReadWriteOnce, and RFC 2136
-  # updates must land on the same pod that owns the journal.
+  # Single replica required: the journal PVC is ReadWriteOnce, and RFC
+  # 2136 updates must land on the pod that owns the journal. The journal
+  # holds the ExternalDNS records; on emptyDir every restart dropped them
+  # until the next ExternalDNS sync, and resolvers then cached NXDOMAIN
+  # for the SOA minimum (1h). Node loss: Longhorn's node-down policy
+  # (delete-both-statefulset-and-deployment-pod) force-deletes the pod
+  # so the volume can attach elsewhere.
   replicas: 1
   strategy:
     type: Recreate
@@ -174,6 +192,15 @@ spec:
       securityContext:
         fsGroup: 65533
       tolerations:
+      # Fail over from a dead node after 60s instead of the default 300s.
+      - key: node.kubernetes.io/not-ready
+        operator: Exists
+        effect: NoExecute
+        tolerationSeconds: 60
+      - key: node.kubernetes.io/unreachable
+        operator: Exists
+        effect: NoExecute
+        tolerationSeconds: 60
       - key: "node-role.kubernetes.io/control-plane"
         operator: "Exists"
         effect: "NoSchedule"
@@ -194,7 +221,8 @@ spec:
         configMap:
           name: knot-config
       - name: zone-data
-        emptyDir: {}
+        persistentVolumeClaim:
+          claimName: knot-zone-data
       - name: knot-secrets
         secret:
           secretName: knot-secrets

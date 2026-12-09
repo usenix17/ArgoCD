@@ -911,3 +911,53 @@ data:
           name: Jellyfin
           provider: !KeyOf jellyfin-oidc-provider
           meta_launch_url: https://jellyfin.starnix.net
+  hermes-oidc.yaml: |
+    # Authentik blueprint: native OIDC for Hermes Agent (hermes.starnix.net) on
+    # bork. Same pattern as patchmon: fixed client_id, authentik autogenerates
+    # the client_secret (copied once into bork's compose secret file -- never in
+    # git). Hermes admits anyone the IDP vouches for, so the app is bound to the
+    # single user sasha: Hermes gives the model a shell and long-term memory.
+    version: 1
+    metadata:
+      name: hermes-oidc
+    entries:
+      - model: authentik_providers_oauth2.oauth2provider
+        id: hermes-oidc-provider
+        identifiers:
+          name: hermes-oidc
+        attrs:
+          client_type: confidential
+          # blueprint importer leaves grant_types EMPTY on create (rejects code flow)
+          # and adds NO scope mappings (userinfo 403) -- set both explicitly.
+          grant_types:
+            - authorization_code
+            - refresh_token
+          property_mappings:
+            - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+            - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+            - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+          client_id: hermes
+          sub_mode: user_username
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+          redirect_uris:
+            - matching_mode: strict
+              url: https://hermes.starnix.net/auth/callback
+      - model: authentik_core.application
+        id: hermes-app
+        identifiers:
+          slug: hermes
+        attrs:
+          name: Hermes Agent
+          provider: !KeyOf hermes-oidc-provider
+          meta_launch_url: https://hermes.starnix.net
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !KeyOf hermes-app
+          order: 0
+        attrs:
+          user: !Find [authentik_core.user, [username, sasha]]
+          enabled: true
+          negate: false
+          timeout: 30

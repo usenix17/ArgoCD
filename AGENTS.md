@@ -145,9 +145,10 @@ targets above); credentials are already in place, so never ask for them.
 Hermes has DNS and public web access through a forward proxy on bork
 (`HTTPS_PROXY`, Squid).
 
-- Search with the web search tool (served by bork's SearXNG). The page
-  extract tool has no backend; fetch pages with `curl`, which uses the
-  proxy automatically.
+- Search with the web search tool (bork's SearXNG) and read pages with
+  the web extract tool (a self-hosted Firecrawl on bork that fetches
+  through the same proxy). Plain `curl` also uses the proxy
+  automatically.
 - The proxy allows only ports 80 and 443 to public addresses and refuses
   LAN and private ones, so lab services stay limited to the gate's
   allowlist. Do not try to reach other lab hosts through it.

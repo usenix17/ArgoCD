@@ -963,7 +963,7 @@ data:
           timeout: 30
   borgwarehouse-jason-oidc.yaml: |
     # Authentik blueprint: OIDC for Jason's BorgWarehouse
-    # (jason.borg.starnix.net), a native FreeBSD jail on mimir (Home
+    # (jason-borg.starnix.net), a native FreeBSD jail on mimir (Home
     # roles/bastille_borgwarehouse). Same pattern as warpgate: fixed client_id,
     # authentik autogenerates the client_secret (copied once into OpenBao
     # secret/cluster/borgwarehouse-jason oidcClientSecret, never git), RS256,
@@ -1008,7 +1008,7 @@ data:
           signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
           redirect_uris:
             - matching_mode: strict
-              url: https://jason.borg.starnix.net/api/auth/callback/oidc
+              url: https://jason-borg.starnix.net/api/auth/callback/oidc
       - model: authentik_core.application
         id: borgwarehouse-jason-app
         identifiers:
@@ -1016,7 +1016,7 @@ data:
         attrs:
           name: BorgWarehouse (Jason)
           provider: !KeyOf borgwarehouse-jason-oidc-provider
-          meta_launch_url: https://jason.borg.starnix.net
+          meta_launch_url: https://jason-borg.starnix.net
       - model: authentik_policies.policybinding
         identifiers:
           target: !KeyOf borgwarehouse-jason-app

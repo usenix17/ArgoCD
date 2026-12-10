@@ -45,6 +45,10 @@ data:
     - hostname: log.starnix.net
       service: http://192.168.1.151:9000
 
+    # --- Jason's BorgWarehouse (jail borgjason on mimir; SSO via Authentik) ---
+    - hostname: jason.borg.starnix.net
+      service: http://192.168.1.152:3000
+
     # --- AUR mirror ---
     - hostname: aur.starnix.net
       service: https://traefik.traefik.svc.cluster.local

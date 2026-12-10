@@ -1,0 +1,75 @@
+# Jason's BorgWarehouse runs in a Bastille jail on mimir (192.168.1.152,
+# Home roles/bastille_borgwarehouse). node_exporter there serves textfile
+# metrics built from the app's repo.json every 5 minutes. Both of Jason's
+# repos went weeks without a backup on the old instance unnoticed, so
+# alert the operator on backup age (BorgWarehouse also emails Jason).
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: borgwarehouse-jason
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  metricsPath: /metrics
+  scrapeInterval: 60s
+  staticConfigs:
+    - targets:
+        - 192.168.1.152:9100
+      labels:
+        job: borgwarehouse-jason
+        instance: borgjason
+  metricRelabelings:
+    - sourceLabels: [__name__]
+      regex: "borgwarehouse_.*|up|node_textfile_.*"
+      action: keep
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: borgwarehouse-jason
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: borgwarehouse-jason
+      rules:
+        - alert: BorgWarehouseJasonDown
+          expr: up{job="borgwarehouse-jason"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Jason's BorgWarehouse jail is unreachable"
+            description: >
+              Prometheus can't scrape 192.168.1.152:9100. Check the borgjason
+              jail on mimir (bastille list; service borgwarehouse status).
+
+        - alert: BorgWarehouseJasonBackupStale
+          expr: >
+            (time() - borgwarehouse_repo_last_backup_timestamp_seconds{job="borgwarehouse-jason"})
+            > borgwarehouse_repo_alert_window_seconds{job="borgwarehouse-jason"}
+            and borgwarehouse_repo_last_backup_timestamp_seconds{job="borgwarehouse-jason"} > 0
+            and borgwarehouse_repo_alert_window_seconds{job="borgwarehouse-jason"} > 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Jason's repo {{ $labels.alias }} ({{ $labels.repo }}) has no recent backup"
+            description: >
+              Last backup {{ $value | humanizeDuration }} ago, past the repo's
+              alert window. BorgWarehouse also emails Jason. Check with him
+              before assuming the server is at fault.
+
+        - alert: BorgWarehouseJasonMetricsStale
+          expr: time() - node_textfile_mtime_seconds{job="borgwarehouse-jason", file=~".*borgwarehouse.prom"} > 1800
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Jason's BorgWarehouse metrics are not being refreshed"
+            description: >
+              borgwarehouse.prom is older than 30 minutes, so backup-age alerts
+              are blind. Check cron and /usr/local/libexec/borgwarehouse/metrics
+              in the borgjason jail.

@@ -1,0 +1,78 @@
+# Akvorado runs in a Debian bhyve VM on huginn, fed by softflowd off the
+# switch mirrors. Its metrics are reached through the akvorado-rp nginx
+# jail. From Oct 31 to Dec 10 2026 the inlet could not bind UDP 2055 and
+# no flows were stored while every other part looked healthy, so alert on
+# flows actually written to ClickHouse.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: akvorado-outlet
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  scheme: HTTPS
+  metricsPath: /api/v0/outlet/metrics
+  scrapeInterval: 60s
+  staticConfigs:
+    - targets:
+        - akvorado.starnix.net
+      labels:
+        job: akvorado-outlet
+        instance: akvorado
+---
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: akvorado-inlet
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  scheme: HTTPS
+  metricsPath: /api/v0/inlet/metrics
+  scrapeInterval: 60s
+  staticConfigs:
+    - targets:
+        - akvorado.starnix.net
+      labels:
+        job: akvorado-inlet
+        instance: akvorado
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: akvorado
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: akvorado
+      rules:
+        - alert: AkvoradoDown
+          expr: up{job=~"akvorado-(inlet|outlet)"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Akvorado {{ $labels.job }} metrics unreachable"
+            description: >
+              Prometheus can't scrape https://akvorado.starnix.net for
+              {{ $labels.job }}. Check the akvorado VM on huginn
+              (docker compose ps in ~/akvorado) and the akvorado-rp jail.
+
+        - alert: AkvoradoNoFlowsStored
+          expr: >
+            sum(rate(akvorado_outlet_clickhouse_flow_per_batch_sum{job="akvorado-outlet"}[15m])) == 0
+            or absent(akvorado_outlet_clickhouse_flow_per_batch_sum{job="akvorado-outlet"})
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Akvorado has stored no flows for 45m"
+            description: >
+              Nothing reached ClickHouse. Check, in order: the inlet
+              container (a crash loop with "network is unreachable" means it
+              lost UDP 2055 at boot, see nfcapd), softflowd_nsm on huginn,
+              and the outlet logs for "metadata missing".

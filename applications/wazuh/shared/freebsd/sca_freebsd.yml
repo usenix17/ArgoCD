@@ -63,7 +63,7 @@ checks:
     remediation: "Set clear_tmp_enable=\"YES\" in /etc/rc.conf."
     condition: all
     rules:
-      - 'f:/etc/rc.conf -> r:^\s*clear_tmp_enable\s*=\s*"*YES'
+      - 'f:/etc/rc.conf -> r:^\s*clear_tmp_enable\s*= && r:YES'
 
   - id: 71007
     title: "syslogd does not listen on the network"

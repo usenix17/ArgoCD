@@ -302,6 +302,10 @@ data:
         <scan_on_start>yes</scan_on_start>
         <interval>12h</interval>
         <skip_nfs>yes</skip_nfs>
+        <!-- Shipped with this group (sca_freebsd.yml); Wazuh has no FreeBSD policy. -->
+        <policies>
+          <policy>/var/ossec/etc/shared/sca_freebsd.yml</policy>
+        </policies>
       </sca>
 
       <rootcheck>
@@ -586,3 +590,112 @@ data:
       </rootcheck>
 
     </agent_config>
+
+  # Extra group files: key <group>.<file> is seeded to shared/<group>/<file>.
+  freebsd.sca_freebsd.yml: |
+    # FreeBSD baseline for the lab, from security(7) and the bsdinstall
+    # hardening menu. Wazuh ships no FreeBSD policy. File checks only: agents
+    # ignore command checks in policies pushed from the manager.
+    policy:
+      id: "starnix_freebsd_baseline"
+      file: "sca_freebsd.yml"
+      name: "starnix FreeBSD baseline"
+      description: "Boot-time hardening and sshd settings for FreeBSD hosts."
+      references:
+        - https://man.freebsd.org/cgi/man.cgi?query=security&sektion=7
+
+    requirements:
+      title: "FreeBSD host"
+      description: "Runs only on FreeBSD."
+      condition: all
+      rules:
+        - 'f:/bin/freebsd-version'
+
+    checks:
+      - id: 71001
+        title: "Hide other users' processes (see_other_uids=0)"
+        rationale: "Unprivileged users should not see other users' processes."
+        remediation: "Add security.bsd.see_other_uids=0 to /etc/sysctl.conf."
+        condition: all
+        rules:
+          - 'f:/etc/sysctl.conf -> r:^\s*security.bsd.see_other_uids\s*=\s*0'
+
+      - id: 71002
+        title: "Hide other groups' processes (see_other_gids=0)"
+        rationale: "Unprivileged users should not see processes of other groups."
+        remediation: "Add security.bsd.see_other_gids=0 to /etc/sysctl.conf."
+        condition: all
+        rules:
+          - 'f:/etc/sysctl.conf -> r:^\s*security.bsd.see_other_gids\s*=\s*0'
+
+      - id: 71003
+        title: "Block unprivileged reads of the kernel message buffer"
+        rationale: "dmesg can leak addresses and hardware details."
+        remediation: "Add security.bsd.unprivileged_read_msgbuf=0 to /etc/sysctl.conf."
+        condition: all
+        rules:
+          - 'f:/etc/sysctl.conf -> r:^\s*security.bsd.unprivileged_read_msgbuf\s*=\s*0'
+
+      - id: 71004
+        title: "Block unprivileged process debugging"
+        rationale: "Stops users attaching debuggers to their own processes."
+        remediation: "Add security.bsd.unprivileged_proc_debug=0 to /etc/sysctl.conf."
+        condition: all
+        rules:
+          - 'f:/etc/sysctl.conf -> r:^\s*security.bsd.unprivileged_proc_debug\s*=\s*0'
+
+      - id: 71005
+        title: "Randomize process IDs"
+        rationale: "Predictable PIDs help some local attacks."
+        remediation: "Add kern.randompid=1 to /etc/sysctl.conf."
+        condition: all
+        rules:
+          - 'f:/etc/sysctl.conf -> r:^\s*kern.randompid\s*=\s*1'
+
+      - id: 71006
+        title: "Clear /tmp at boot"
+        rationale: "Stale files in /tmp outlive reboots."
+        remediation: "Set clear_tmp_enable=\"YES\" in /etc/rc.conf."
+        condition: all
+        rules:
+          - 'f:/etc/rc.conf -> r:^\s*clear_tmp_enable\s*=\s*"*YES'
+
+      - id: 71007
+        title: "syslogd does not listen on the network"
+        rationale: "A listening syslogd accepts forged log lines."
+        remediation: "Remove syslogd_flags from /etc/rc.conf or keep -s in it."
+        condition: none
+        rules:
+          - 'f:/etc/rc.conf -> r:^\s*syslogd_flags\s*= && !r:-s'
+
+      - id: 71008
+        title: "sshd does not allow root password login"
+        rationale: "Root should log in with keys only, if at all."
+        remediation: "Set PermitRootLogin to no or prohibit-password."
+        condition: none
+        rules:
+          - 'f:/etc/ssh/sshd_config -> r:^\s*PermitRootLogin\s+yes'
+
+      - id: 71009
+        title: "sshd does not allow password authentication"
+        rationale: "Keys and certificates only."
+        remediation: "Remove PasswordAuthentication yes from sshd_config."
+        condition: none
+        rules:
+          - 'f:/etc/ssh/sshd_config -> r:^\s*PasswordAuthentication\s+yes'
+
+      - id: 71010
+        title: "sshd does not allow empty passwords"
+        rationale: "An empty password is no password."
+        remediation: "Remove PermitEmptyPasswords yes from sshd_config."
+        condition: none
+        rules:
+          - 'f:/etc/ssh/sshd_config -> r:^\s*PermitEmptyPasswords\s+yes'
+
+      - id: 71011
+        title: "sshd X11 forwarding is off"
+        rationale: "Servers have no use for X11 forwarding."
+        remediation: "Remove X11Forwarding yes from sshd_config."
+        condition: none
+        rules:
+          - 'f:/etc/ssh/sshd_config -> r:^\s*X11Forwarding\s+yes'

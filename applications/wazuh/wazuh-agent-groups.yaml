@@ -8,6 +8,18 @@ metadata:
   name: wazuh-agent-groups
   namespace: wazuh
 data:
+  default.conf: |
+    <!-- Group every agent belongs to. Agents are not in their OS groups yet,
+         so host-specific blocks that must apply today go here, scoped by name. -->
+    <!-- mimir only: sshd log of the borgjason BorgWarehouse jail. Its pf and
+         sshguard do the blocking; this feeds the events to Wazuh. -->
+    <agent_config name="mimir.starnix.net">
+      <localfile>
+        <log_format>syslog</log_format>
+        <location>/usr/local/bastille/jails/borgjason/root/var/log/auth.log</location>
+      </localfile>
+    </agent_config>
+
   arch.conf: |
     <agent_config>
 
@@ -307,15 +319,6 @@ data:
 
     </agent_config>
     
-    <!-- mimir only: sshd log of the borgjason BorgWarehouse jail. Its pf and
-         sshguard do the blocking; this feeds the events to Wazuh. -->
-    <agent_config name="mimir.starnix.net">
-      <localfile>
-        <log_format>syslog</log_format>
-        <location>/usr/local/bastille/jails/borgjason/root/var/log/auth.log</location>
-      </localfile>
-    </agent_config>
-
   kubernetes-node.conf: |
     <agent_config>
 

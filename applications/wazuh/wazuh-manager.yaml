@@ -941,6 +941,14 @@ spec:
             # denied" building merged.mg -> agents never get the shared config.
             chown 101:101 /var/ossec/etc/shared/$group
             chmod 770 /var/ossec/etc/shared/$group
+            # Extra files for the group: ConfigMap key <group>.<file>.
+            for f in /agent-groups/"$group".*; do
+              name=${f#/agent-groups/"$group".}
+              [ "$name" = conf ] && continue
+              cp "$f" /var/ossec/etc/shared/$group/"$name"
+              chown 101:101 /var/ossec/etc/shared/$group/"$name"
+              chmod 660 /var/ossec/etc/shared/$group/"$name"
+            done
           done
         volumeMounts:
         - name: wazuh-etc

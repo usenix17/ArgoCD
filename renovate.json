@@ -25,6 +25,9 @@
     }
   ],
   "dependencyDashboard": false,
+  "statusCheckNames": {
+    "minimumReleaseAge": null
+  },
   "semanticCommits": "enabled",
   "prHourlyLimit": 0,
   "packageRules": [

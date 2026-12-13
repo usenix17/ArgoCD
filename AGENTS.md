@@ -97,8 +97,8 @@ which is managed in Omni.
 
 ### SSH access for agents
 
-Hermes Agent can SSH to `mimir`, `beastyboi` and `bork` as the local user
-`hermes` (`huginn` too, once its sshd is fixed and the playbook re-run).
+Hermes Agent can SSH to `mimir`, `beastyboi`, `huginn` and `bork` as the
+local user `hermes`.
 
 - Run `ssh <host> <command>` with the short host name. Hermes' SSH config
   routes each name through its egress gate and pins the host key; there is

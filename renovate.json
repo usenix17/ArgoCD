@@ -60,12 +60,7 @@
       "semanticCommitScope": "authentik",
       "commitMessageAction": "bump",
       "commitMessageTopic": "authentik",
-      "commitMessageExtra": "to {{newVersion}}"
-    },
-    {
-      "matchDatasources": ["github-releases"],
-      "matchPackageNames": ["goauthentik/authentik"],
-      "matchUpdateTypes": ["patch"],
+      "commitMessageExtra": "to {{newVersion}}",
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": false,

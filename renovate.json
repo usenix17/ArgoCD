@@ -2,7 +2,10 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "enabledManagers": ["kubernetes"],
   "kubernetes": {
-    "managerFilePatterns": ["/^applications/cloudflare/.+\\.yaml$/"]
+    "managerFilePatterns": [
+      "/^applications/cloudflare/.+\\.yaml$/",
+      "/^applications/authentik/.+\\.yaml$/"
+    ]
   },
   "dependencyDashboard": false,
   "semanticCommits": "enabled",
@@ -26,6 +29,31 @@
       "commitMessageAction": "bump",
       "commitMessageTopic": "cloudflared",
       "commitMessageExtra": "to {{newVersion}}"
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "ghcr.io/goauthentik/server",
+        "ghcr.io/goauthentik/ldap",
+        "ghcr.io/goauthentik/radius"
+      ],
+      "enabled": true,
+      "groupName": "authentik",
+      "minimumReleaseAge": "3 days",
+      "semanticCommitType": "chore",
+      "semanticCommitScope": "authentik",
+      "commitMessageAction": "bump",
+      "commitMessageTopic": "authentik",
+      "commitMessageExtra": "to {{newVersion}}"
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/goauthentik/*"],
+      "matchUpdateTypes": ["patch"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false,
+      "ignoreTests": true
     }
   ]
 }

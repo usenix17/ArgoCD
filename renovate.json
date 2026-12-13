@@ -1,12 +1,17 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "enabledManagers": ["kubernetes", "custom.regex"],
-  "kubernetes": {
-    "managerFilePatterns": [
-      "/^applications/cloudflare/.+\\.yaml$/"
-    ]
-  },
+  "enabledManagers": ["custom.regex"],
   "customManagers": [
+    {
+      "description": "cloudflared image, versioned by GitHub release (the docker lookup has no release dates, so minimumReleaseAge never passes)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^applications/cloudflare/.+\\.yaml$/"],
+      "matchStrings": [
+        "image:\\s*cloudflare/cloudflared:(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "cloudflare/cloudflared",
+      "datasourceTemplate": "github-releases"
+    },
     {
       "description": "authentik images, versioned by GitHub release (ghcr has no release dates, so minimumReleaseAge never passes)",
       "customType": "regex",
@@ -28,7 +33,7 @@
       "enabled": false
     },
     {
-      "matchDatasources": ["docker"],
+      "matchDatasources": ["github-releases"],
       "matchPackageNames": ["cloudflare/cloudflared"],
       "enabled": true,
       "minimumReleaseAge": "3 days",

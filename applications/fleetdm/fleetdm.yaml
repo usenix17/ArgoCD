@@ -27,7 +27,7 @@ spec:
   storageClassName: longhorn
   resources:
     requests:
-      storage: 20Gi
+      storage: 30Gi
 ---
 apiVersion: v1
 kind: Service
@@ -61,6 +61,11 @@ spec:
       containers:
       - name: mysql
         image: mysql:8.0
+        # Binary logs only serve replication/PITR, which this single
+        # instance has neither of. MySQL's 30-day default (~0.75 GB/day)
+        # outgrew the volume and wedged MySQL on 2026-12-17.
+        args:
+        - --binlog-expire-logs-seconds=86400
         env:
         - name: MYSQL_ROOT_PASSWORD
           valueFrom:

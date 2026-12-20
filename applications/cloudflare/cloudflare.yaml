@@ -244,7 +244,7 @@ spec:
         runAsUser: 65532
       containers:
         - name: cloudflared
-          image: cloudflare/cloudflared:2026.12.1
+          image: cloudflare/cloudflared:2026.12.2
           # http2 transport: pod MTU is 1280 (Cilium VXLAN + WireGuard overhead)
           # and the edge's QUIC handshake packets are larger, so they are dropped
           # at the veth and QUIC times out. TCP negotiates MSS, so http2 works.

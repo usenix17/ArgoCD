@@ -49,9 +49,9 @@ which is managed in Omni.
 - LAN `192.168.1.0/24` behind a UniFi UDM Pro (`192.168.1.1`). Kubernetes
   nodes and MetalLB addresses are on `192.168.7.0/24`.
 - Traefik ingress VIP `192.168.7.207`; knot authoritative DNS `192.168.7.211`.
-- Internal resolvers (on beastyboi and freebsd15) send `starnix.net` to
-  knot and everything else upstream. Cluster CoreDNS also forwards
-  `starnix.net` to knot.
+- Internal resolvers (Unbound jails on beastyboi, `192.168.1.53`, and
+  mimir, `192.168.1.54`) send `starnix.net` to knot and everything else
+  upstream. Cluster CoreDNS also forwards `starnix.net` to knot.
 - Public DNS is on Cloudflare. Public HTTP services enter through a
   Cloudflare Tunnel whose cloudflared replicas run in the cluster.
 - Cloud and off-site hosts are reached over a Nebula mesh.
@@ -72,12 +72,12 @@ which is managed in Omni.
 
 **Hosts** (reach FreeBSD hosts by IP over SSH)
 - `mimir` (`192.168.1.75`): FreeBSD ZFS NAS. NFS for many namespaces, plus
-  Bastille jails and bhyve VMs, including the FreeIPA server `ipa9`.
+  Bastille jails and bhyve VMs, including the FreeIPA server `ipa9` and a
+  DNS resolver.
 - `beastyboi`: FreeBSD with Bastille jails for the Nebula gateway, a DNS
   resolver, an out-of-cluster Gatus watcher and an alert-triage agent.
 - `huginn`: FreeBSD network sensor on the switch mirror ports (ntopng,
   Suricata, Zeek).
-- `hecate`: Debian hypervisor; hosts the `freebsd15` VM (DNS resolver).
 - `bork` (`192.168.1.86`): Debian media host and Jellyfin NFS store, plus
   the GPU box for local LLMs. Managed with docker compose, not GitOps.
 - `fuzzy`: off-site FreeBSD backup target.

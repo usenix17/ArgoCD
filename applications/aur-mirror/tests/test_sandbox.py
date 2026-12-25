@@ -1,7 +1,9 @@
 """Sandbox launch, dependency handling and artifact pickup."""
 import hashlib
 import os
+import re
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -108,3 +110,10 @@ def test_run_sandboxed_timeout_kills_group(tmp_path, monkeypatch):
     with pytest.raises(subprocess.TimeoutExpired):
         sandbox.run_sandboxed(tmp_path, ["sh", "-c", "sleep 30 & wait"], timeout=1)
     assert sandbox.run_sandboxed(tmp_path, ["sh", "-c", "echo hi"], 5).stdout == "hi\n"
+
+
+def test_sandbox_path_includes_arch_perl_dirs():
+    """Arch keeps pod2man and friends in /usr/bin/*_perl, off the default PATH."""
+    script = (Path(__file__).resolve().parent.parent / "aur-sandbox").read_text()
+    path = re.search(r"PATH=(\S+)", script).group(1).split(":")
+    assert {"/usr/bin/site_perl", "/usr/bin/vendor_perl", "/usr/bin/core_perl"} <= set(path)

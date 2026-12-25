@@ -42,7 +42,9 @@ rmdir /.old
 cd /work/src
 
 # /usr/local/lib/aur-sandbox/bin holds the user-namespace fakeroot and an
-# xattr-free bsdtar (see each).
+# xattr-free bsdtar (see each). The *_perl dirs match /etc/profile.d/perl.sh:
+# Arch ships pod2man and other perl tools there, off the plain PATH.
 exec unshare -U --map-user=1000 --map-group=1000 -- \
   env -i HOME=/work/home TMPDIR=/work/tmp GNUPGHOME=/work/gnupg \
-  PATH=/usr/local/lib/aur-sandbox/bin:/usr/bin LANG=C.UTF-8 "$@"
+  PATH=/usr/local/lib/aur-sandbox/bin:/usr/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl \
+  LANG=C.UTF-8 "$@"

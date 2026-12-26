@@ -662,10 +662,10 @@ spec:
   source:
     repoURL: https://argoproj.github.io/argo-helm
     chart: argo-cd
-    # Chart 10.19.1 (Argo CD v3.6.3). Since v3.5 charts render with Helm 4;
+    # Chart 10.20.14 (Argo CD v3.6.7). Since v3.5 charts render with Helm 4;
     # since v3.6 apps with ServerSideApply=true use Server-Side Diff. Opt one
     # out with compare-options: ServerSideDiff=false if it misbehaves.
-    targetRevision: 10.19.1
+    targetRevision: 10.20.14
     helm:
       releaseName: argocd
       values: |

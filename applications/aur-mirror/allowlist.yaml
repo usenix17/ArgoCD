@@ -605,3 +605,6 @@ data:
         source: https://github.com/usenix17/littlesnitch.git
         # Resolves the version itself, so its commit never moves on a release.
         track: latest
+      - name: ladybird-bin
+        approved: true
+        note: explicit -- repackages upstream's GPG-signed .deb from apt.ladybird.org

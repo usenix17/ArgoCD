@@ -316,6 +316,84 @@ data:
         alerts:
           - type: discord
 
+      # ── Host certs ───────────────────────────────────────────────────────────
+      # Let's Encrypt certs renewed on hosts, outside cert-manager. Alert 21 days
+      # out: renewal starts at ~30 days, so this fires after ~9 days of failures.
+      # Their renew crons are silent (Dec 2026: three expired unnoticed).
+      - name: "mimir.starnix.net"
+        group: Host certs
+        url: "tls://mimir.starnix.net:443"
+        interval: 30m
+        client:
+          timeout: 10s
+        # certbot on mimir (webzfs_proxy)
+        conditions:
+          - "[CONNECTED] == true"
+          - "[CERTIFICATE_EXPIRATION] > 504h"
+        alerts:
+          - type: discord
+      - name: "akvorado.starnix.net"
+        group: Host certs
+        url: "tls://akvorado.starnix.net:443"
+        interval: 30m
+        client:
+          timeout: 10s
+        # acme.sh on huginn, installed into the akvorado-rp jail
+        conditions:
+          - "[CONNECTED] == true"
+          - "[CERTIFICATE_EXPIRATION] > 504h"
+        alerts:
+          - type: discord
+      - name: "ntop.starnix.net"
+        group: Host certs
+        url: "tls://ntop.starnix.net:443"
+        interval: 30m
+        client:
+          timeout: 10s
+        # acme.sh on huginn (ntopng)
+        conditions:
+          - "[CONNECTED] == true"
+          - "[CERTIFICATE_EXPIRATION] > 504h"
+        alerts:
+          - type: discord
+      - name: "bork.starnix.net"
+        group: Host certs
+        url: "tls://bork.starnix.net:443"
+        interval: 30m
+        client:
+          timeout: 10s
+        # wildcard cert, covers every bork-served name
+        conditions:
+          - "[CONNECTED] == true"
+          - "[CERTIFICATE_EXPIRATION] > 504h"
+        alerts:
+          - type: discord
+      - name: "vault.starnix.net"
+        group: Host certs
+        url: "tls://vault.starnix.net:443"
+        interval: 30m
+        client:
+          timeout: 10s
+        # OpenBao droplet, over Nebula
+        conditions:
+          - "[CONNECTED] == true"
+          - "[CERTIFICATE_EXPIRATION] > 504h"
+        alerts:
+          - type: discord
+      - name: "3cx.starnix.net"
+        group: Host certs
+        url: "tls://3cx.starnix.net:443"
+        interval: 30m
+        client:
+          timeout: 10s
+          insecure: true
+        # 3CX renews its own cert for its 3CX hostname, so skip name checks
+        conditions:
+          - "[CONNECTED] == true"
+          - "[CERTIFICATE_EXPIRATION] > 504h"
+        alerts:
+          - type: discord
+
       # ── Mercer ───────────────────────────────────────────────────────────────
       - name: "bensonmasons.com"
         group: Mercer
